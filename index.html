@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mon Dossier | Coach d'Étude</title>
+    
+    <!-- Fonts: Minimalist Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Vue & Lucide -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body {
+            background-color: #F8FAFC; /* slate-50 */
+            color: #0F172A; /* slate-900 */
+            -webkit-font-smoothing: antialiased;
+        }
+        [v-cloak] { display: none !important; }
+        
+        /* Minimalist Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+        /* Transitions */
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+        
+        .slide-up-enter-active { transition: all 0.3s ease; }
+        .slide-up-leave-active { transition: all 0.2s ease; }
+        .slide-up-enter-from { opacity: 0; transform: translateY(10px); }
+        .slide-up-leave-to { opacity: 0; transform: translateY(-10px); }
+    </style>
+</head>
+<body>
+
+    <div id="app" v-cloak class="flex h-screen w-full overflow-hidden">
+        
+        <!-- Sidebar -->
+        <aside class="w-72 bg-white border-r border-slate-200 flex flex-col flex-shrink-0 z-20 shadow-[4px_0_24px_rgba(0,0,0,0.02)] hidden md:flex">
+            <!-- Header -->
+            <div class="p-6 border-b border-slate-100 flex items-center gap-3">
+                <div class="w-8 h-8 rounded bg-blue-600 text-white flex items-center justify-center font-bold">W</div>
+                <div>
+                    <div class="font-semibold text-slate-900 text-sm">Projet de Licence</div>
+                    <div class="text-xs text-slate-500">Wiam • Été 2026</div>
+                </div>
+            </div>
+
+            <!-- Nav -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-6">
+                
+                <div class="space-y-1">
+                    <button @click="navigateHome" class="w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors" :class="currentView === 'home' ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'">
+                        <i data-lucide="layout" class="w-4 h-4"></i> Vue d'ensemble
+                    </button>
+                    <button @click="navigateLexique" class="w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors" :class="currentView === 'lexique' ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'">
+                        <i data-lucide="book" class="w-4 h-4"></i> Lexique Rapide
+                    </button>
+                    <button @click="navigateTimeline" class="w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors" :class="currentView === 'timeline' ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'">
+                        <i data-lucide="calendar" class="w-4 h-4"></i> Planning
+                    </button>
+                </div>
+
+                <div>
+                    <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3 px-3">Parcours</div>
+                    
+                    <div v-for="(mod, mIdx) in CONTENT.modules" :key="mod.id" class="mb-4">
+                        <div class="px-3 text-xs font-medium text-slate-800 mb-2 flex items-center gap-2">
+                            <span class="w-4 h-4 rounded-full bg-slate-100 flex items-center justify-center text-[10px] text-slate-500">{{mIdx+1}}</span>
+                            {{ mod.title }}
+                        </div>
+                        <div class="pl-4 border-l border-slate-200 ml-5 space-y-1">
+                            <button v-for="step in mod.steps" :key="step.id" 
+                                    @click="navigateStep(mod.id, step.id)"
+                                    :disabled="!isStepUnlocked(step.id)"
+                                    class="w-full text-left px-3 py-1.5 rounded-md text-sm relative flex items-center gap-2 transition-colors"
+                                    :class="getSidebarStepClass(step.id)">
+                                <!-- Status dot -->
+                                <div class="w-2 h-2 rounded-full flex-shrink-0" :class="getDotClass(step.id)"></div>
+                                <span class="truncate">{{ step.title }}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Progress -->
+            <div class="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-medium text-slate-500">Progression globale</div>
+                    <div class="text-sm font-bold text-slate-900">{{ progress.checked }} / {{ progress.total }} étapes</div>
+                </div>
+                <div class="text-blue-600 font-bold">{{ progress.percent }}%</div>
+            </div>
+        </aside>
+
+        <!-- Main Area -->
+        <main class="flex-1 flex flex-col h-screen overflow-hidden bg-slate-50 relative">
+            
+            <!-- Mobile Header -->
+            <div class="md:hidden h-14 bg-white border-b border-slate-200 flex items-center px-4 justify-between flex-shrink-0">
+                <div class="font-bold text-slate-900">Coach Wiam</div>
+                <button @click="isMobileMenuOpen = true" class="p-2 -mr-2 text-slate-600"><i data-lucide="menu" class="w-5 h-5"></i></button>
+            </div>
+
+            <!-- Mobile Menu Overlay -->
+            <div v-if="isMobileMenuOpen" class="fixed inset-0 z-50 md:hidden flex">
+                <div class="fixed inset-0 bg-slate-900/50 transition-opacity" @click="isMobileMenuOpen = false"></div>
+                <div class="relative w-72 max-w-[80%] bg-white h-full shadow-2xl overflow-y-auto">
+                    <div class="p-4 border-b border-slate-100 flex justify-between items-center">
+                        <div class="font-bold text-slate-900">Menu</div>
+                        <button @click="isMobileMenuOpen = false"><i data-lucide="x" class="w-5 h-5 text-slate-500"></i></button>
+                    </div>
+                    <!-- Reuse navigation inside mobile menu -->
+                    <div class="p-4 space-y-4">
+                        <button @click="navigateHome" class="w-full text-left py-2 text-slate-700 font-medium border-b border-slate-100">Vue d'ensemble</button>
+                        <button @click="navigateLexique" class="w-full text-left py-2 text-slate-700 font-medium border-b border-slate-100">Lexique Rapide</button>
+                        <button @click="navigateTimeline" class="w-full text-left py-2 text-slate-700 font-medium border-b border-slate-100">Planning</button>
+                        
+                        <div class="pt-4 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Modules</div>
+                        <div v-for="(mod, mIdx) in CONTENT.modules" :key="mod.id" class="mb-4">
+                            <div class="font-medium text-slate-800 mb-2">{{mIdx+1}}. {{ mod.title }}</div>
+                            <div class="space-y-2 pl-2">
+                                <button v-for="step in mod.steps" :key="step.id" 
+                                        @click="navigateStep(mod.id, step.id)"
+                                        class="w-full text-left text-sm flex items-center gap-2"
+                                        :class="isStepDone(step.id) ? 'text-slate-400' : 'text-slate-700'">
+                                    <div class="w-1.5 h-1.5 rounded-full" :class="isStepDone(step.id) ? 'bg-emerald-500' : 'bg-slate-300'"></div>
+                                    <span class="truncate">{{ step.title }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Content Area -->
+            <div class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-12 scroll-smooth" id="mainScrollArea">
+                <div class="max-w-3xl mx-auto pb-24">
+                    
+                    <transition name="fade" mode="out-in">
+                        
+                        <!-- HOME VIEW -->
+                        <div v-if="currentView === 'home'" :key="'home'">
+                            <h1 class="text-3xl md:text-4xl font-bold text-slate-900 mb-4">Ton projet pas à pas</h1>
+                            <p class="text-slate-600 mb-8 text-lg">Suis les étapes dans l'ordre. Ne te préoccupe pas de la théorie complexe, concentre-toi sur la prochaine action.</p>
+                            
+                            <button @click="resumeProgress" class="w-full sm:w-auto px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium shadow-sm transition-colors mb-12 flex items-center justify-center gap-2">
+                                {{ progress.percent === 0 ? 'Commencer la première étape' : 'Continuer là où je me suis arrêtée' }}
+                                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </button>
+
+                            <div class="space-y-6">
+                                <div v-for="(mod, mIdx) in CONTENT.modules" :key="mod.id" class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
+                                    <div class="flex items-start justify-between mb-4">
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                                                <i :data-lucide="mod.icon" class="w-5 h-5"></i>
+                                            </div>
+                                            <div>
+                                                <h2 class="font-bold text-slate-900 text-lg">{{ mod.title }}</h2>
+                                                <div class="text-sm text-slate-500">{{ mod.steps.length }} étapes</div>
+                                            </div>
+                                        </div>
+                                        <div class="text-sm font-bold" :class="getModuleProgress(mod.id) === 100 ? 'text-emerald-600' : 'text-slate-400'">
+                                            {{ Math.round(getModuleProgress(mod.id)) }}%
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-6">
+                                        <div class="h-full bg-blue-600 transition-all duration-500" :class="getModuleProgress(mod.id) === 100 ? 'bg-emerald-500' : ''" :style="{width: getModuleProgress(mod.id) + '%'}"></div>
+                                    </div>
+                                    
+                                    <button @click="navigateStep(mod.id, mod.steps[0].id)" class="text-blue-600 font-medium text-sm hover:underline">
+                                        Ouvrir le module →
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- STEP VIEW -->
+                        <div v-else-if="currentView === 'step' && currentStep" :key="'step-'+currentStep.id">
+                            
+                            <!-- Header -->
+                            <div class="mb-8">
+                                <div class="text-sm font-medium text-blue-600 mb-2">Module {{ getModuleIndex(currentStep.moduleId) + 1 }} • Étape {{ getStepNumberString(currentStep.id) }}</div>
+                                <h1 class="text-3xl md:text-4xl font-bold text-slate-900 mb-4 leading-tight">{{ currentStep.title }}</h1>
+                                <div class="flex items-center gap-4 text-sm text-slate-500">
+                                    <span class="flex items-center gap-1.5"><i data-lucide="clock" class="w-4 h-4"></i> {{ currentStep.time }}</span>
+                                    <span class="flex items-center gap-1.5"><i data-lucide="bar-chart-2" class="w-4 h-4"></i> {{ currentStep.difficulty }}</span>
+                                </div>
+                            </div>
+
+                            <!-- Cards -->
+                            <div class="space-y-6">
+                                
+                                <!-- Pourquoi / Objectif -->
+                                <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm flex gap-4">
+                                    <div class="w-1.5 bg-blue-500 rounded-full flex-shrink-0"></div>
+                                    <div>
+                                        <div class="text-sm font-bold text-slate-900 mb-1">Pourquoi fait-on ça ?</div>
+                                        <p class="text-slate-600 mb-4">{{ currentStep.why }}</p>
+                                        <div class="text-sm font-bold text-slate-900 mb-1">Objectif :</div>
+                                        <p class="text-slate-700 font-medium">{{ currentStep.objective }}</p>
+                                    </div>
+                                </div>
+
+                                <!-- Concept Eclair (Notion Callout Style) -->
+                                <div v-if="currentStep.conceptEclair" class="bg-blue-50/50 border border-blue-100 rounded-xl p-6 flex gap-4">
+                                    <div class="text-blue-600 flex-shrink-0"><i data-lucide="lightbulb" class="w-6 h-6"></i></div>
+                                    <div>
+                                        <div class="font-bold text-blue-900 mb-1">{{ currentStep.conceptEclair.title }}</div>
+                                        <p class="text-blue-800/80 text-sm mb-2">{{ currentStep.conceptEclair.text }}</p>
+                                        <button @click="openConceptModal(currentStep.conceptEclair)" class="text-blue-600 text-sm font-medium hover:underline inline-flex items-center gap-1">
+                                            Voir le rappel détaillé <i data-lucide="chevron-right" class="w-3 h-3"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Exemple Casatech -->
+                                <div v-if="currentStep.casatech" class="bg-slate-50 border border-slate-200 rounded-xl overflow-hidden">
+                                    <div class="px-6 py-4 bg-slate-100 border-b border-slate-200 flex items-center gap-2 font-medium text-slate-700">
+                                        <i data-lucide="eye" class="w-4 h-4 text-slate-500"></i> Exemple : CASATECH
+                                    </div>
+                                    <div class="p-6 text-slate-600 text-sm whitespace-pre-line italic">
+                                        {{ currentStep.casatech }}
+                                    </div>
+                                </div>
+
+                                <!-- A ton tour (Main Action) -->
+                                <div class="bg-white border-2 border-slate-200 rounded-xl p-6 shadow-sm">
+                                    <div class="flex items-center gap-2 font-bold text-slate-900 mb-4 text-lg">
+                                        <i data-lucide="edit-3" class="w-5 h-5 text-blue-600"></i> À ton tour
+                                    </div>
+                                    <div class="bg-slate-50 p-4 rounded-lg text-slate-700 font-medium whitespace-pre-line border border-slate-200">
+                                        <template v-for="(part, idx) in formatToComplete(currentStep.toComplete)" :key="idx">
+                                            <span v-if="part.isVar" class="inline-block bg-white text-blue-600 px-2 py-0.5 rounded shadow-sm border border-slate-200 font-mono text-sm mx-1">{{ part.text }}</span>
+                                            <span v-else>{{ part.text }}</span>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <!-- Checklist -->
+                                <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
+                                    <div class="flex items-center justify-between mb-4">
+                                        <div class="font-bold text-slate-900">Vérification finale</div>
+                                        <button @click="checkAll" v-if="!allChecked" class="text-xs font-medium text-blue-600 hover:underline">Tout cocher</button>
+                                    </div>
+                                    <div class="space-y-3">
+                                        <label v-for="(item, i) in currentStep.checklist" :key="i" class="flex items-start gap-3 cursor-pointer group">
+                                            <input type="checkbox" v-model="stepChecklist[i]" class="mt-1 w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 transition-colors">
+                                            <span class="text-slate-700 select-none group-hover:text-slate-900 transition-colors" :class="stepChecklist[i] ? 'line-through text-slate-400' : ''">{{ item }}</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <!-- Next Button -->
+                                <transition name="slide-up">
+                                    <div v-if="allChecked" class="pt-6">
+                                        <button @click="goToNextStep" class="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-lg shadow-sm transition-colors flex items-center justify-center gap-2">
+                                            <i data-lucide="check-circle" class="w-6 h-6"></i>
+                                            {{ isLastStep ? "Terminer le dossier !" : "Valider et passer à l'étape suivante" }}
+                                        </button>
+                                    </div>
+                                </transition>
+
+                            </div>
+                        </div>
+
+                        <!-- LEXIQUE VIEW -->
+                        <div v-else-if="currentView === 'lexique'" :key="'lexique'">
+                            <h1 class="text-3xl md:text-4xl font-bold text-slate-900 mb-4">Lexique Rapide</h1>
+                            <p class="text-slate-600 mb-8">Toute la théorie résumée en fiches simples.</p>
+                            
+                            <div class="relative mb-8">
+                                <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5"></i>
+                                <input v-model="lexiqueSearch" type="text" placeholder="Rechercher un concept..." class="w-full bg-white border border-slate-300 rounded-lg py-3 pl-12 pr-4 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-sm">
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <button v-for="item in filteredLexique" :key="item.id" @click="openConceptModal(item.conceptEclair)" class="bg-white border border-slate-200 p-5 rounded-xl hover:border-blue-400 hover:shadow-sm text-left transition-all">
+                                    <div class="font-bold text-slate-900 mb-1 text-lg">{{ item.term }}</div>
+                                    <div class="text-sm text-slate-500 line-clamp-2">{{ item.conceptEclair.text }}</div>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- TIMELINE VIEW -->
+                        <div v-else-if="currentView === 'timeline'" :key="'timeline'">
+                            <h1 class="text-3xl md:text-4xl font-bold text-slate-900 mb-4">Mon Planning</h1>
+                            <p class="text-slate-600 mb-8">Organise ton travail sur 8 semaines.</p>
+
+                            <div class="space-y-4">
+                                <div v-for="(week, wIdx) in CONTENT.timeline" :key="wIdx" class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm flex flex-col md:flex-row gap-6">
+                                    <div class="md:w-1/4 flex-shrink-0">
+                                        <div class="text-sm font-bold text-blue-600 mb-1">{{ week.date }}</div>
+                                        <h3 class="font-bold text-slate-900 text-xl">{{ week.title }}</h3>
+                                        <div class="mt-2 text-sm text-slate-500 flex items-center gap-1"><i data-lucide="clock" class="w-4 h-4"></i> {{ week.hours }} est.</div>
+                                    </div>
+                                    
+                                    <div class="md:w-3/4 space-y-2">
+                                        <div v-if="week.tasks.length===0" class="text-sm text-slate-500 italic">Temps libre pour rédaction ou révisions.</div>
+                                        <div v-for="taskId in week.tasks" class="flex items-start gap-2 text-sm">
+                                            <i v-if="isStepDone(taskId)" data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500 mt-0.5 flex-shrink-0"></i>
+                                            <div v-else class="w-4 h-4 rounded-full border-2 border-slate-300 mt-0.5 flex-shrink-0"></div>
+                                            <span class="text-slate-700" :class="isStepDone(taskId) ? 'line-through text-slate-400' : ''">{{ getStepTitle(taskId) }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </transition>
+                </div>
+            </div>
+        </main>
+
+        <!-- Concept Eclair Modal -->
+        <transition name="fade">
+            <div v-if="modalConcept" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+                <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" @click="modalConcept = null"></div>
+                
+                <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+                    <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                        <div class="font-bold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="book-open" class="w-5 h-5 text-blue-600"></i> Rappel Théorique
+                        </div>
+                        <button @click="modalConcept = null" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+                    </div>
+                    
+                    <div class="p-6 overflow-y-auto space-y-6">
+                        <h2 class="text-2xl font-bold text-slate-900">{{ modalConcept.title }}</h2>
+                        
+                        <div>
+                            <p class="text-slate-700 leading-relaxed">{{ modalConcept.text }}</p>
+                        </div>
+
+                        <div v-if="modalConcept.warning" class="bg-amber-50 border border-amber-200 rounded-lg p-4 flex gap-3 text-amber-900">
+                            <i data-lucide="alert-triangle" class="w-5 h-5 flex-shrink-0 text-amber-600"></i>
+                            <div class="text-sm font-medium">{{ modalConcept.warning }}</div>
+                        </div>
+
+                        <div v-if="modalConcept.formula" class="bg-slate-800 rounded-lg p-4 text-center">
+                            <div class="text-xs text-slate-400 uppercase font-semibold mb-2">Formule</div>
+                            <div class="font-mono text-emerald-400 font-medium whitespace-pre-line">{{ modalConcept.formula }}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="p-4 border-t border-slate-100">
+                        <button @click="modalConcept = null" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-900 font-medium py-3 rounded-lg transition-colors">
+                            Fermer
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </transition>
+
+        <!-- Toasts -->
+        <div class="fixed bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none items-end">
+            <transition-group name="slide-up">
+                <div v-for="toast in toasts" :key="toast.id" class="bg-slate-900 text-white px-4 py-3 rounded-lg flex items-center gap-3 shadow-xl">
+                    <i v-if="toast.type==='success'" data-lucide="check-circle" class="w-5 h-5 text-emerald-400"></i>
+                    <i v-else-if="toast.type==='encouragement'" data-lucide="star" class="w-5 h-5 text-amber-400"></i>
+                    <i v-else data-lucide="info" class="w-5 h-5 text-blue-400"></i>
+                    <span class="text-sm font-medium">{{ toast.msg }}</span>
+                </div>
+            </transition-group>
+        </div>
+
+    </div>
+
+    <script>
+        const CONTENT = {"modules": [{"id": "mod_intro", "title": "Présentation de l'Entreprise", "icon": "building", "steps": [{"id": "step_intro_1", "title": "Choisir ton idée et son secteur", "what": "Trouve le produit ou service que tu vas vendre.", "why": "C'est la fondation de tout ton dossier.", "time": "1h", "difficulty": "Facile", "objective": "À la fin de cette étape, tu auras une idée d'entreprise validée et claire.", "conceptEclair": {"title": "L'Idée de Business", "text": "Une bonne idée répond à un besoin. Pas besoin de réinventer la roue, choisis quelque chose que tu comprends.", "warning": "Évite la production industrielle complexe, cela rendra ta comptabilité très difficile.", "formula": null}, "deliverables": ["Le nom de l'entreprise", "Le secteur d'activité"], "casatech": "CASATECH SARL vend du matériel informatique pour étudiants à Casablanca.", "toComplete": "Mon entreprise s'appelle [NOM] et elle évoluera dans le secteur de [SECTEUR].", "checklist": ["J'ai trouvé un nom", "Le secteur est précis", "L'idée est simple à gérer"]}, {"id": "step_intro_2", "title": "Rédiger la fiche signalétique", "what": "Crée la carte d'identité de ton entreprise.", "why": "Obligatoire pour présenter officiellement l'entreprise au jury.", "time": "45m", "difficulty": "Facile", "objective": "À la fin de cette étape, tu auras un tableau récapitulatif complet.", "conceptEclair": {"title": "La Fiche Signalétique", "text": "C'est le CV de l'entreprise. Elle regroupe toutes les informations légales, financières et commerciales essentielles.", "warning": "Choisis toujours la forme SARL (Société à Responsabilité Limitée), c'est la plus adaptée pour ce projet.", "formula": null}, "deliverables": ["Un tableau structuré (Raison sociale, Forme juridique, Capital, Siège, Dirigeant)"], "casatech": "Raison sociale: CASATECH SARL\nCapital: 100 000 MAD\nSiège: Bd Zerktouni, Casablanca", "toComplete": "- Raison sociale : [NOM]\n- Forme Juridique : SARL\n- Capital : [MONTANT] MAD\n- Siège : [VILLE]", "checklist": ["Le tableau contient au moins 5 champs", "J'ai fixé un capital réaliste", "La forme juridique est SARL"]}, {"id": "step_intro_3", "title": "Définir Mission, Vision et Valeurs", "what": "Donne un but profond à ton entreprise.", "why": "Cela montre que tu comprends l'identité de marque.", "time": "1h", "difficulty": "Moyen", "objective": "À la fin de cette étape, tu auras rédigé le 'Pourquoi' de ton entreprise.", "conceptEclair": {"title": "Mission vs Vision", "text": "La Mission c'est ce que tu fais aujourd'hui (Ex: Faciliter l'accès au matériel). La Vision c'est ton but ultime dans 10 ans (Ex: Devenir le leader au Maroc).", "warning": "Ne confonds pas valeurs (ex: innovation) avec avantages concurrentiels (ex: prix bas).", "formula": null}, "deliverables": ["1 phrase de mission", "1 phrase de vision", "3 valeurs clés expliquées"], "casatech": "Mission: Équiper les étudiants. Vision: Devenir la référence tech éducative. Valeurs: Accessibilité, Qualité, Écoute.", "toComplete": "Mission: [NOTRE MISSION EST DE...]\nVision: [DANS 5 ANS NOUS VOULONS...]\nValeurs: [VALEUR 1], [VALEUR 2], [VALEUR 3]", "checklist": ["J'ai rédigé la mission", "J'ai rédigé la vision", "J'ai détaillé 3 valeurs"]}, {"id": "step_intro_4", "title": "Analyse SWOT complète", "what": "Identifie tes forces, faiblesses, opportunités et menaces.", "why": "L'outil stratégique fondamental exigé en Licence.", "time": "1h30", "difficulty": "Moyen", "objective": "À la fin de cette étape, tu auras une matrice SWOT remplie.", "conceptEclair": {"title": "La Matrice SWOT", "text": "Outil divisé en 2 axes : Interne (Forces/Faiblesses de ton entreprise) et Externe (Opportunités/Menaces du marché).", "warning": "Erreur classique : Mettre les concurrents dans les Faiblesses. La concurrence est une Menace externe !", "formula": null}, "deliverables": ["Un tableau SWOT à 4 cases avec au moins 2 puces par case"], "casatech": "Force: Équipe dynamique. Faiblesse: Petit budget. Opportunité: Boom du digital. Menace: Nouveaux concurrents asiatiques.", "toComplete": "Forces: [INTERNE]\nFaiblesses: [INTERNE]\nOpportunités: [EXTERNE]\nMenaces: [EXTERNE]", "checklist": ["J'ai 2 Forces", "J'ai 2 Faiblesses", "J'ai 2 Opportunités", "J'ai 2 Menaces", "Rien d'externe n'est dans l'interne"]}, {"id": "step_intro_5", "title": "Mini étude de marché", "what": "Analyse l'offre, la demande et tes concurrents.", "why": "Prouver que ton entreprise peut être rentable.", "time": "2h", "difficulty": "Difficile", "objective": "À la fin de cette étape, tu auras un paragraphe d'analyse de ton environnement concurrentiel.", "conceptEclair": {"title": "L'Étude de Marché", "text": "L'Offre (ceux qui vendent déjà), la Demande (ceux qui achètent), et ton Positionnement (pourquoi on t'achètera à toi).", "warning": "Ne dis jamais 'Nous n'avons aucun concurrent'. Il y a toujours une concurrence directe ou indirecte.", "formula": null}, "deliverables": ["Description de la cible", "Liste de 2 concurrents principaux", "Ton avantage concurrentiel"], "casatech": "Cible: Étudiants universitaires. Concurrents: Electroplanet, Virgin. Avantage: Paiement en plusieurs fois sans frais pour étudiants.", "toComplete": "Notre cible principale est [CIBLE]. Nos concurrents majeurs sont [CONCURRENT 1] et [CONCURRENT 2]. Nous nous différencions par [AVANTAGE].", "checklist": ["J'ai identifié ma cible", "J'ai cité 2 vrais concurrents", "J'ai trouvé mon avantage concurrentiel"]}, {"id": "step_intro_6", "title": "Organigramme et fiches de poste", "what": "Structure l'équipe de ton entreprise.", "why": "Montrer que tu maîtrises le volet Ressources Humaines.", "time": "1h", "difficulty": "Facile", "objective": "À la fin de cette étape, tu auras un schéma hiérarchique clair.", "conceptEclair": {"title": "L'Organigramme", "text": "C'est la représentation graphique de la structure de l'entreprise. Qui fait quoi, et qui dirige qui.", "warning": "Garde une équipe petite (3 à 5 personnes max) pour simplifier le calcul des salaires en comptabilité.", "formula": null}, "deliverables": ["Un schéma d'organigramme dessiné", "2 fiches de poste simplifiées"], "casatech": "Un Gérant (Wiam), Un Commercial, Une Assistante de Direction.", "toComplete": "Directeur: [NOM]. Commercial: [NOM]. Profil recherché pour le commercial: Bac+2 avec bon relationnel.", "checklist": ["L'organigramme a été dessiné", "Il y a moins de 6 salariés", "J'ai décrit le rôle du dirigeant"]}, {"id": "step_intro_7", "title": "Objectifs stratégiques sur 3 ans", "what": "Définis où tu veux être dans 3 ans.", "why": "Clôture la partie présentation avec une vision d'avenir.", "time": "45m", "difficulty": "Moyen", "objective": "À la fin de cette étape, tu auras 3 objectifs mesurables (SMART).", "conceptEclair": {"title": "Objectifs SMART", "text": "Un objectif doit être Spécifique, Mesurable, Atteignable, Réaliste, et Temporel.", "warning": "Évite les objectifs vagues comme 'Augmenter le profit'. Préfère 'Atteindre 10% de marge nette d'ici 2028'.", "formula": null}, "deliverables": ["3 objectifs SMART rédigés"], "casatech": "1: Ouvrir un 2ème point de vente à Rabat en 2027. 2: Atteindre 2M MAD de CA en 3 ans.", "toComplete": "Objectif 1: [QUOI] d'ici [QUAND].\nObjectif 2: [QUOI] d'ici [QUAND].\nObjectif 3: [QUOI] d'ici [QUAND].", "checklist": ["J'ai 3 objectifs", "Chaque objectif a une date précise", "Chaque objectif comporte un chiffre ou pourcentage"]}]}, {"id": "mod_compta", "title": "Comptabilité sur 3 mois", "icon": "calculator", "steps": [{"id": "step_compta_1", "title": "Liste tes 20 à 25 opérations fictives", "what": "Invente la vie de ton entreprise sur 3 mois.", "why": "C'est la donnée de base qui nourrira toute ta comptabilité.", "time": "2h", "difficulty": "Moyen", "objective": "À la fin de cette étape, tu auras une chronologie parfaite des dépenses et recettes.", "conceptEclair": {"title": "Les Opérations Comptables", "text": "Chaque achat de marchandise, chaque vente, chaque facture d'électricité compte.", "warning": "Assure-toi d'inclure des paiements par chèque, en espèces, et des achats à crédit pour varier tes écritures.", "formula": null}, "deliverables": ["Une liste numérotée de 20 opérations avec date, description, montant, moyen de paiement"], "casatech": "02/01: Achat de 10 PC Dell pour 45000 MAD payé par chèque bancaire n°112.", "toComplete": "[DATE] : [OPÉRATION] pour [MONTANT] MAD via [MOYEN].", "checklist": ["J'ai listé 20 opérations minimum", "J'ai intégré le paiement des salaires", "J'ai intégré le paiement du loyer", "Il y a des ventes et des achats"]}, {"id": "step_compta_2", "title": "Rédiger le journal comptable complet", "what": "Traduis tes opérations en écritures Débit/Crédit.", "why": "C'est le travail fondamental de la comptabilité générale.", "time": "4h", "difficulty": "Très Difficile", "objective": "À la fin de cette étape, tu auras le Journal comptable équilibré (Total Débit = Total Crédit).", "conceptEclair": {"title": "Principe de la Partie Double", "text": "Chaque opération s'enregistre dans au moins 2 comptes. Une ressource (Crédit) finance un emploi (Débit).", "warning": "Vérifie toujours que la somme de tes débits égale la somme de tes crédits pour chaque opération.", "formula": "Σ Débits = Σ Crédits"}, "deliverables": ["Un tableau 'Journal' avec colonnes N° Compte, Libellé, Débit, Crédit"], "casatech": "Débit: 6111 Achats (45000) | Crédit: 5141 Banque (45000)", "toComplete": "Saisir toutes les écritures dans le fichier Excel (Onglet Journal).", "checklist": ["Toutes les 20 opérations sont saisies", "Les numéros de compte PCGE sont corrects", "Total Débit = Total Crédit à la fin de la page"]}, {"id": "step_compta_3", "title": "Calculer les tableaux d'amortissement", "what": "Constater la perte de valeur du matériel.", "why": "Obligatoire pour préparer les écritures d'inventaire.", "time": "1h30", "difficulty": "Difficile", "objective": "À la fin de cette étape, tu auras amorti 2 immobilisations (ex: véhicule et matériel info).", "conceptEclair": {"title": "Amortissement Constant", "text": "Répartition égale de la perte de valeur sur la durée de vie du bien.", "warning": "L'amortissement ne concerne pas les stocks ni les créances !", "formula": "Taux = 100% / Durée de vie\nAnnuité = Valeur d'origine × Taux"}, "deliverables": ["2 tableaux d'amortissement linéaire calculés"], "casatech": "Camionnette: 150 000 MAD sur 5 ans. Taux = 20%. Annuité = 30 000 MAD.", "toComplete": "Immobilisation 1: [NOM], Valeur: [V0], Durée: [N], Annuité: [A].", "checklist": ["Le tableau du véhicule est fait", "Le tableau du matériel informatique/bureau est fait", "J'ai passé l'écriture de dotation au journal"]}, {"id": "step_compta_4", "title": "Provision pour créance douteuse", "what": "Anticipe le non-paiement d'un client.", "why": "Montre au jury que tu maîtrises les travaux de fin d'exercice complexes.", "time": "1h", "difficulty": "Difficile", "objective": "À la fin de cette étape, tu auras calculé et comptabilisé une provision.", "conceptEclair": {"title": "La Provision pour Risques", "text": "Contrairement à l'amortissement (perte certaine), la provision constate une perte *probable*. Par exemple, un client en difficulté financière.", "warning": "La provision se calcule sur le montant HT de la créance, pas le TTC !", "formula": "Provision = Créance HT × Pourcentage de perte probable"}, "deliverables": ["Le calcul de la provision", "L'écriture comptable correspondante"], "casatech": "Client Ahmed nous doit 12000 MAD TTC. Il risque de ne pas payer 50%. Prov = 10000 HT × 50% = 5000 MAD.", "toComplete": "Le client [NOM] nous doit [MONTANT TTC]. Le risque de perte est évalué à [X]%. La dotation est de [MONTANT PROVISION].", "checklist": ["Le client douteux est identifié", "Le calcul a été fait sur le Hors Taxe", "L'écriture est passée au journal"]}, {"id": "step_compta_5", "title": "Établir le Bilan au 31 Mars", "what": "Monte le document de synthèse final.", "why": "L'aboutissement obligatoire de tout travail comptable.", "time": "3h", "difficulty": "Très Difficile", "objective": "À la fin de cette étape, tu auras un bilan parfaitement équilibré.", "conceptEclair": {"title": "Le Bilan Comptable", "text": "C'est la photographie du patrimoine. Actif = ce que l'entreprise possède (matériel, stocks, argent en banque). Passif = ce qu'elle doit (capital, dettes fournisseurs, emprunts).", "warning": "Si Actif ≠ Passif, tu as fait une erreur dans ton journal ou dans tes reports !", "formula": "Total Actif = Total Passif"}, "deliverables": ["Le tableau de Bilan (Actif et Passif)"], "casatech": "Actif Total = 480 000 MAD. Passif Total = 480 000 MAD.", "toComplete": "[REMPLIR LE TABLEAU BILAN DANS EXCEL]", "checklist": ["J'ai reporté le solde de la banque", "J'ai bien déduit les amortissements cumulés de l'Actif", "Mon Total Actif est STRICTEMENT égal au Total Passif"]}, {"id": "step_compta_6", "title": "Analyser le bilan avec 6 ratios", "what": "Fais parler tes chiffres comme une vraie financière.", "why": "C'est ce qui différencie un simple comptable d'un gestionnaire financier.", "time": "2h", "difficulty": "Moyen", "objective": "À la fin de cette étape, tu auras interprété la santé financière de ton entreprise.", "conceptEclair": {"title": "Les Ratios Financiers", "text": "Des divisions mathématiques qui donnent un indicateur de santé. Ex: Le ratio de liquidité générale = Actif Circulant / Dettes à court terme.", "warning": "Donner le chiffre ne suffit pas. Tu dois écrire une phrase pour dire si c'est 'bon' ou 'mauvais'.", "formula": "Ratio de solvabilité = Capitaux Propres / Total des Dettes"}, "deliverables": ["Tableau avec 6 ratios calculés", "1 phrase de commentaire par ratio"], "casatech": "Liquidité générale = 1.5. Commentaire: L'entreprise est capable de payer ses dettes à court terme.", "toComplete": "Ratio 1: [NOM] = [CALCUL] = [RÉSULTAT]. Commentaire: [C'EST BON/MAUVAIS CAR...]", "checklist": ["J'ai calculé la liquidité générale", "J'ai calculé la solvabilité", "J'ai calculé le ratio d'autonomie financière", "J'ai commenté chaque résultat"]}, {"id": "step_compta_7", "title": "Produire l'ESG (Soldes de Gestion)", "what": "Calcule la rentabilité étape par étape.", "why": "Pour prouver comment ton entreprise génère ses bénéfices.", "time": "2h", "difficulty": "Difficile", "objective": "À la fin de cette étape, tu auras calculé la Valeur Ajoutée, l'EBE et le Résultat Net.", "conceptEclair": {"title": "L'État des Soldes de Gestion", "text": "Il découpe le Résultat en paliers : Marge Commerciale, Valeur Ajoutée, Excédent Brut d'Exploitation (EBE), Résultat d'Exploitation, Résultat Net.", "warning": "L'EBE est le solde le plus important : il représente la performance économique réelle sans compter l'impact des banques ou impôts.", "formula": "Valeur Ajoutée = Marge + Production - Consommations externes"}, "deliverables": ["Le tableau ESG complété"], "casatech": "Valeur Ajoutée = 80 000 MAD. EBE = 30 000 MAD. Résultat Net = 22 000 MAD.", "toComplete": "[REMPLIR LE TABLEAU ESG DANS EXCEL]", "checklist": ["La Valeur Ajoutée est calculée", "L'EBE est positif", "Le Résultat Net correspond à celui du Bilan"]}]}, {"id": "mod_eco", "title": "Contexte Économique Marocain", "icon": "trending-up", "steps": [{"id": "step_eco_1", "title": "Analyser l'inflation (2022-2025)", "what": "Cherche les vrais chiffres de l'économie marocaine.", "why": "Un dossier d'entreprise ne se fait pas dans le vide, il s'inscrit dans l'actualité.", "time": "1h", "difficulty": "Facile", "objective": "À la fin de cette étape, tu auras un paragraphe sur l'évolution des prix au Maroc.", "conceptEclair": {"title": "L'Inflation et l'IPC", "text": "L'Indice des Prix à la Consommation mesure l'inflation. Après le pic post-Covid (6.6% en 2022), l'inflation au Maroc a entamé une décélération progressive en 2024.", "warning": "Utilise uniquement les sources officielles : HCP (Haut-Commissariat au Plan) ou Bank Al-Maghrib.", "formula": null}, "deliverables": ["1 paragraphe d'analyse de l'évolution de l'inflation"], "casatech": "L'inflation a fortement augmenté nos coûts logistiques en 2023, mais la baisse prévue à 2.4% en 2024 nous permet d'être plus optimistes.", "toComplete": "De 2022 à 2025, l'inflation au Maroc a [ÉVOLUTION], passant de [X]% à [Y]% (Source: HCP).", "checklist": ["J'ai cité le HCP ou Bank Al-Maghrib", "J'ai donné les taux de 2023 et 2024"]}, {"id": "step_eco_2", "title": "Impact de l'inflation sur ton secteur", "what": "Relie la théorie macroéconomique à ta propre entreprise fictive.", "why": "C'est l'exercice de réflexion préféré des jurys !", "time": "1h", "difficulty": "Moyen", "objective": "À la fin de cette étape, tu auras analysé comment l'inflation rogne tes marges.", "conceptEclair": {"title": "Inflation par les coûts", "text": "Quand le carburant ou les matières premières augmentent, tes charges augmentent. Si tu ne peux pas augmenter le prix de vente à tes clients, ta marge baisse.", "warning": "Sois précis. Si tu vends du pain, parle du coût du blé. Si tu as des livreurs, parle du gasoil.", "formula": null}, "deliverables": ["Un paragraphe liant ton entreprise à l'inflation"], "casatech": "La hausse des prix des puces électroniques importées a forcé CASATECH à réduire sa marge bénéficiaire de 5% pour ne pas perdre ses clients étudiants.", "toComplete": "L'inflation a un impact sur [MON ENTREPRISE] au niveau de l'achat de [MA MATIÈRE PREMIÈRE]. Cela nous oblige à [ACTION SUR LE PRIX DE VENTE].", "checklist": ["J'ai nommé la matière première touchée par l'inflation", "J'ai expliqué l'impact sur mes prix"]}, {"id": "step_eco_3", "title": "Créer 4 graphiques dans Excel", "what": "Visualise tes données de façon professionnelle.", "why": "Un bon dossier d'Éco-Gestion contient toujours des graphiques.", "time": "1h30", "difficulty": "Facile", "objective": "À la fin de cette étape, tu auras de beaux graphiques à intégrer dans ton document Word.", "conceptEclair": {"title": "Le choix du bon graphique", "text": "Utilise un graphique en courbes pour montrer l'évolution de l'inflation dans le temps. Utilise un graphique en barres ou en secteurs (camembert) pour répartir tes coûts.", "warning": "N'oublie pas de mettre un titre, des légendes et l'unité (en %) sur chaque graphique.", "formula": null}, "deliverables": ["4 graphiques Excel (ex: Évolution de l'inflation, Répartition des charges, Évolution du taux directeur)"], "casatech": "Graphique 1: Évolution IPC 2022-2024. Graphique 2: Nos ventes par trimestre.", "toComplete": "[RÉALISER DANS EXCEL ET COPIER-COLLER DANS WORD]", "checklist": ["J'ai fait un graphique en courbe (évolution)", "J'ai fait un graphique secteur (répartition)", "Chaque graphique a un titre et une légende"]}, {"id": "step_eco_4", "title": "Politique monétaire de Bank Al-Maghrib", "what": "Analyse les décisions sur le Taux Directeur.", "why": "Pour montrer comment l'État contrôle la masse monétaire.", "time": "1h30", "difficulty": "Difficile", "objective": "À la fin de cette étape, tu auras rédigé une synthèse sur le taux directeur et son impact sur ton crédit.", "conceptEclair": {"title": "Le Taux Directeur de BAM", "text": "Pour lutter contre l'inflation en 2023, BAM a augmenté son taux directeur (jusqu'à 3%). Cela rend les crédits plus chers, ce qui freine la consommation, mais aide à stabiliser les prix.", "warning": "Explique bien que si BAM baisse le taux, cela encourage l'investissement de ton entreprise car emprunter coûte moins cher.", "formula": null}, "deliverables": ["Un paragraphe sur la politique de BAM", "Explication de l'impact sur ton prêt bancaire fictif"], "casatech": "BAM ayant maintenu son taux à 3%, nous avons reporté notre projet d'emprunt pour notre 2ème boutique car les intérêts seraient trop lourds.", "toComplete": "La décision de Bank Al-Maghrib de fixer le taux à [X]% a pour but de [BUT]. Pour notre entreprise, cela signifie que notre crédit bancaire est [PLUS/MOINS] coûteux.", "checklist": ["J'ai cité le taux directeur actuel (3% en 2023/2024)", "J'ai expliqué le lien avec l'inflation", "J'ai expliqué l'impact sur les crédits de mon entreprise"]}, {"id": "step_eco_5", "title": "Politique Budgétaire (PLF)", "what": "Analyse le Projet de Loi de Finances.", "why": "L'impôt et les subventions touchent directement ton activité.", "time": "1h30", "difficulty": "Difficile", "objective": "À la fin de cette étape, tu auras extrait une mesure du PLF 2024/2025 qui te concerne.", "conceptEclair": {"title": "La Politique Budgétaire", "text": "L'État utilise ses recettes (Impôts) et ses dépenses (Infrastructures, aides) pour orienter l'économie. Le PLF (Projet de Loi de Finances) détaille cela chaque année.", "warning": "Ne copie pas tout le PLF. Trouve juste UNE mesure qui impacte ton secteur (ex: baisse de la TVA, aide aux PME, exonération IS).", "formula": null}, "deliverables": ["1 paragraphe décrivant une mesure du PLF et son impact sur toi"], "casatech": "La réforme de la TVA dans le PLF 2024 sur les équipements électroniques a un impact direct sur notre trésorerie.", "toComplete": "Le PLF de l'année [ANNEE] prévoit la mesure suivante : [MESURE]. Cette mesure est [AVANTAGEUSE/INCONVÉNIENTE] pour nous car [RAISON].", "checklist": ["J'ai cité le PLF (2024 ou 2025)", "J'ai identifié une mesure fiscale précise (TVA ou IS)", "J'ai expliqué l'impact sur mes finances"]}, {"id": "step_eco_6", "title": "Recommandations Stratégiques", "what": "Clôture le dossier avec tes conseils de 'consultante'.", "why": "C'est la conclusion parfaite qui lie la théorie à l'action.", "time": "1h", "difficulty": "Moyen", "objective": "À la fin de cette étape, tu auras formulé 3 recommandations pour le futur de ton entreprise.", "conceptEclair": {"title": "La Recommandation Stratégique", "text": "Au vu du contexte (Inflation, taux d'intérêts élevés), que doit faire l'entreprise ? Ex: Reporter un investissement lourd, chercher des fournisseurs locaux, digitaliser.", "warning": "Les recommandations doivent découler logiquement des constats faits dans l'analyse de l'inflation et de BAM.", "formula": null}, "deliverables": ["3 phrases de recommandation sous forme de tirets"], "casatech": "- Reporter l'achat des nouveaux véhicules vu le coût du crédit.\n- Trouver des fournisseurs locaux pour réduire les coûts d'importation face à l'inflation.", "toComplete": "Recommandation 1 : [ACTION] afin de contourner le problème de [L'INFLATION/TAUX...].\nRecommandation 2 : [ACTION].\nRecommandation 3 : [ACTION].", "checklist": ["J'ai rédigé 3 recommandations distinctes", "Elles sont directement liées à l'analyse économique précédente"]}]}], "lexique": [{"id": "lex_1", "term": "Bilan Comptable", "conceptEclair": {"title": "Bilan Comptable", "text": "Document de synthèse qui représente la situation patrimoniale de l'entreprise à un instant T.", "warning": "Total Actif doit toujours égaler Total Passif.", "formula": "Actif = Passif"}}, {"id": "lex_2", "term": "Amortissement", "conceptEclair": {"title": "Amortissement", "text": "Constatation comptable de la dépréciation d'un bien due à son usage ou au temps.", "warning": "Les terrains ne s'amortissent jamais car ils ne s'usent pas.", "formula": "Annuité = Valeur ÷ Durée"}}, {"id": "lex_3", "term": "Provision", "conceptEclair": {"title": "Provision pour risques et charges", "text": "Contrairement à l'amortissement (perte certaine), la provision constate une perte ou une charge probable (ex: un client qui risque de ne pas payer).", "warning": "La provision se calcule TOUJOURS sur le montant Hors Taxe (HT).", "formula": "Prov = Créance HT × Taux de risque"}}, {"id": "lex_4", "term": "Inflation", "conceptEclair": {"title": "Inflation (IPC)", "text": "Perte du pouvoir d'achat de la monnaie qui se traduit par une hausse générale et durable des prix. Au Maroc, elle est mesurée par l'Indice des Prix à la Consommation (HCP).", "warning": "Elle augmente tes coûts de production de manière silencieuse.", "formula": "Variation IPC = (IPC n - IPC n-1) / IPC n-1"}}, {"id": "lex_5", "term": "Taux Directeur", "conceptEclair": {"title": "Taux Directeur de Bank Al-Maghrib", "text": "Taux d'intérêt fixé par la banque centrale. Il influence le coût de tous les crédits bancaires.", "warning": "Un taux élevé ralentit l'économie (car le crédit coûte cher) mais freine l'inflation.", "formula": null}}, {"id": "lex_6", "term": "SWOT", "conceptEclair": {"title": "Matrice SWOT", "text": "Outil d'analyse stratégique. Forces, Faiblesses (Interne) et Opportunités, Menaces (Externe).", "warning": "Ne jamais mettre les concurrents dans les faiblesses, ce sont des menaces externes.", "formula": null}}, {"id": "lex_7", "term": "ESG", "conceptEclair": {"title": "État des Soldes de Gestion", "text": "Tableau permettant d'analyser la formation du résultat net en plusieurs cascades (Valeur ajoutée, EBE...).", "warning": "L'EBE (Excédent Brut d'Exploitation) est le vrai thermomètre économique de la rentabilité d'exploitation.", "formula": "VA = Marge + Prod - Consommations externes"}}, {"id": "lex_8", "term": "PLF", "conceptEclair": {"title": "Projet de Loi de Finances", "text": "Document préparé par le gouvernement (politique budgétaire) voté chaque année par le parlement, fixant les recettes (impôts) et dépenses de l'État.", "warning": "Toute modification de l'IS ou de la TVA dans le PLF affecte ta trésorerie.", "formula": null}}], "timeline": [{"title": "1. L'Idée & L'Identité", "date": "Semaine 1", "tasks": ["step_intro_1", "step_intro_2", "step_intro_3"], "hours": "3h"}, {"title": "2. La Stratégie", "date": "Semaine 2", "tasks": ["step_intro_4", "step_intro_5", "step_intro_6", "step_intro_7"], "hours": "5h"}, {"title": "3. Les Opérations", "date": "Semaine 3", "tasks": ["step_compta_1", "step_compta_2"], "hours": "6h"}, {"title": "4. Amort. & Provisions", "date": "Semaine 4", "tasks": ["step_compta_3", "step_compta_4"], "hours": "3h"}, {"title": "5. Bilan & Ratios", "date": "Semaine 5", "tasks": ["step_compta_5", "step_compta_6", "step_compta_7"], "hours": "7h"}, {"title": "6. Macroéconomie", "date": "Semaine 6", "tasks": ["step_eco_1", "step_eco_2", "step_eco_3"], "hours": "4h"}, {"title": "7. BAM & Le PLF", "date": "Semaine 7", "tasks": ["step_eco_4", "step_eco_5", "step_eco_6"], "hours": "4h"}, {"title": "8. Mise en page", "date": "Semaine 8", "tasks": [], "hours": "2h"}]};
+    </script>
+
+    <script>
+        const { createApp, ref, reactive, computed, onMounted, nextTick, watch } = Vue;
+
+        const globalState = reactive(JSON.parse(localStorage.getItem('wiamCoachStateSimple') || '{"completedSteps": []}'));
+        
+        function saveState() {
+            localStorage.setItem('wiamCoachStateSimple', JSON.stringify(globalState));
+        }
+
+        const app = createApp({
+            setup() {
+                const currentView = ref('home');
+                const currentStepId = ref(null);
+                const isMobileMenuOpen = ref(false);
+                const lexiqueSearch = ref('');
+                const showExample = ref(true); // Open by default in simple view
+                const modalConcept = ref(null);
+                const stepChecklist = ref([]);
+
+                // Flat steps
+                const allSteps = computed(() => {
+                    const list = [];
+                    CONTENT.modules.forEach(m => m.steps.forEach(s => list.push({ ...s, moduleId: m.id })));
+                    return list;
+                });
+
+                const totalStepsCount = computed(() => allSteps.value.length);
+
+                function getStepNumberString(id) {
+                    const idx = allSteps.value.findIndex(s => s.id === id) + 1;
+                    return idx.toString();
+                }
+
+                function getModuleIndex(modId) {
+                    return CONTENT.modules.findIndex(m => m.id === modId);
+                }
+
+                function getStepTitle(id) {
+                    const step = allSteps.value.find(s => s.id === id);
+                    return step ? step.title : id;
+                }
+
+                const currentStep = computed(() => {
+                    if(!currentStepId.value) return null;
+                    return allSteps.value.find(s => s.id === currentStepId.value);
+                });
+
+                const isLastStep = computed(() => {
+                    if(!currentStepId.value) return false;
+                    return allSteps.value.findIndex(s => s.id === currentStepId.value) === allSteps.value.length - 1;
+                });
+
+                const allChecked = computed(() => {
+                    if(!currentStep.value || !currentStep.value.checklist) return true;
+                    return currentStep.value.checklist.every((_, i) => stepChecklist.value[i] === true);
+                });
+
+                function checkAll() {
+                    stepChecklist.value = stepChecklist.value.map(() => true);
+                }
+
+                const progress = computed(() => {
+                    const total = allSteps.value.length;
+                    const checked = globalState.completedSteps.length;
+                    return { total, checked, percent: total === 0 ? 0 : Math.round((checked / total) * 100) };
+                });
+
+                function getModuleProgress(modId) {
+                    const mod = CONTENT.modules.find(m => m.id === modId);
+                    if(!mod || mod.steps.length===0) return 0;
+                    const checked = mod.steps.filter(s => globalState.completedSteps.includes(s.id)).length;
+                    return (checked / mod.steps.length) * 100;
+                }
+
+                function isStepDone(id) { return globalState.completedSteps.includes(id); }
+
+                function isStepUnlocked(id) {
+                    const idx = allSteps.value.findIndex(s => s.id === id);
+                    if (idx === 0) return true;
+                    return isStepDone(allSteps.value[idx - 1].id);
+                }
+
+                function getSidebarStepClass(id) {
+                    if (currentView.value === 'step' && currentStepId.value === id) return 'bg-blue-50 text-blue-700 font-semibold';
+                    if (isStepDone(id)) return 'text-slate-500 hover:bg-slate-50';
+                    if (isStepUnlocked(id)) return 'text-slate-800 hover:bg-slate-50';
+                    return 'text-slate-400 opacity-60 cursor-not-allowed';
+                }
+
+                function getDotClass(id) {
+                    if (isStepDone(id)) return 'bg-emerald-500';
+                    if (currentView.value === 'step' && currentStepId.value === id) return 'bg-blue-600 ring-2 ring-blue-200';
+                    if (isStepUnlocked(id)) return 'bg-slate-300 group-hover:bg-slate-400';
+                    return 'bg-slate-200';
+                }
+
+                function navigateHome() { currentView.value = 'home'; isMobileMenuOpen.value = false; }
+                function navigateLexique() { currentView.value = 'lexique'; isMobileMenuOpen.value = false; }
+                function navigateTimeline() { currentView.value = 'timeline'; isMobileMenuOpen.value = false; }
+
+                function navigateStep(modId, stepId) {
+                    if(!isStepUnlocked(stepId)) return;
+                    currentStepId.value = stepId;
+                    currentView.value = 'step';
+                    isMobileMenuOpen.value = false;
+                    
+                    const step = allSteps.value.find(s => s.id === stepId);
+                    if(step) stepChecklist.value = step.checklist.map(() => isStepDone(stepId));
+                    
+                    scrollToTop();
+                }
+
+                function resumeProgress() {
+                    const firstUndone = allSteps.value.find(s => !isStepDone(s.id));
+                    if(firstUndone) navigateStep(firstUndone.moduleId, firstUndone.id);
+                    else navigateStep(allSteps.value[0].moduleId, allSteps.value[0].id);
+                }
+
+                function goToNextStep() {
+                    if(!currentStepId.value) return;
+                    
+                    if(!isStepDone(currentStepId.value)) {
+                        globalState.completedSteps.push(currentStepId.value);
+                        saveState();
+                    }
+
+                    const idx = allSteps.value.findIndex(s => s.id === currentStepId.value);
+                    const isLastOfModule = idx < allSteps.value.length - 1 && allSteps.value[idx].moduleId !== allSteps.value[idx+1].moduleId;
+                    
+                    if(isLastOfModule) {
+                        addToast(`Module ${getModuleIndex(allSteps.value[idx].moduleId)+1} Terminé ! 🎉`, "success");
+                    } else {
+                        addToast(`Étape validée !`, "success");
+                    }
+
+                    if (idx < allSteps.value.length - 1) {
+                        const nextStep = allSteps.value[idx + 1];
+                        navigateStep(nextStep.moduleId, nextStep.id);
+                    } else {
+                        addToast("Dossier complet ! Félicitations ! 🎓", "success");
+                        navigateHome();
+                    }
+                }
+
+                const filteredLexique = computed(() => {
+                    if(!lexiqueSearch.value) return CONTENT.lexique;
+                    const q = lexiqueSearch.value.toLowerCase();
+                    return CONTENT.lexique.filter(l => l.term.toLowerCase().includes(q) || l.conceptEclair.text.toLowerCase().includes(q));
+                });
+
+                function openConceptModal(concept) { modalConcept.value = concept; }
+
+                function formatToComplete(text) {
+                    if(!text) return [];
+                    const parts = [];
+                    const regex = /(\[[^\]]+\])/g;
+                    let lastIdx = 0;
+                    let match;
+                    while((match = regex.exec(text)) !== null) {
+                        if(match.index > lastIdx) parts.push({text: text.substring(lastIdx, match.index), isVar: false});
+                        parts.push({text: match[1], isVar: true});
+                        lastIdx = regex.lastIndex;
+                    }
+                    if(lastIdx < text.length) parts.push({text: text.substring(lastIdx), isVar: false});
+                    return parts;
+                }
+
+                const toasts = ref([]);
+                function addToast(msg, type="info") {
+                    const id = Date.now();
+                    toasts.value.push({id, msg, type});
+                    setTimeout(() => {
+                        toasts.value = toasts.value.filter(t => t.id !== id);
+                    }, 3000);
+                }
+
+                function scrollToTop() {
+                    const el = document.getElementById('mainScrollArea');
+                    if(el) el.scrollTo({top: 0});
+                }
+
+                watch([currentView, currentStepId, modalConcept], () => { nextTick(() => lucide.createIcons()); });
+                
+                onMounted(() => {
+                    lucide.createIcons();
+                });
+
+                return {
+                    CONTENT, currentView, currentStepId, currentStep, isMobileMenuOpen, lexiqueSearch,
+                    showExample, modalConcept, stepChecklist, allSteps, totalStepsCount, progress, getModuleProgress,
+                    isStepDone, isStepUnlocked, getStepNumberString, getModuleIndex, getStepTitle,
+                    navigateHome, navigateLexique, navigateTimeline, navigateStep, resumeProgress, goToNextStep,
+                    allChecked, checkAll, filteredLexique, openConceptModal, formatToComplete, toasts,
+                    getSidebarStepClass, getDotClass, isLastStep
+                }
+            }
+        });
+
+        app.mount('#app');
+    </script>
+</body>
+</html>
